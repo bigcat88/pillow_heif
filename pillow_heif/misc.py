@@ -652,12 +652,10 @@ class CtxEncode:
             im_out.set_icc_profile(kwargs.get("icc_profile_type", "prof"), icc_profile)
         # set NCLX color profile
         if kwargs.get("nclx_profile"):
-            im_out.set_nclx_profile(
-                *[
-                    kwargs["nclx_profile"][i]
-                    for i in ("color_primaries", "transfer_characteristics", "matrix_coefficients", "full_range_flag")
-                ]
-            )
+            im_out.set_nclx_profile(*[
+                kwargs["nclx_profile"][i]
+                for i in ("color_primaries", "transfer_characteristics", "matrix_coefficients", "full_range_flag")
+            ])
         # set pixel aspect ratio
         pixel_aspect_ratio = kwargs.get("pixel_aspect_ratio")
         if pixel_aspect_ratio:
