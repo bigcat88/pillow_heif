@@ -116,15 +116,19 @@ Windows
 .. note::
     | On Windows, use prebuilt binaries. Installing from source on Windows is tricky.
     | First install `msys2 <https://www.msys2.org/>`_, if it is not installed.
-    | By default, build script assumes that **msys2** builds libs in :bash:`C:/msys64/mingw64`
+    | By default, build script looks for the libs in :bash:`C:/msys64/ucrt64`, then in ``clang64`` and ``mingw64``
+        (``clangarm64`` for ARM64 Python).
     | You can set **MSYS2_PREFIX** environment variable to your custom path, e.g.:
-    | :bash:`setx MSYS2_PREFIX "D:/msys64/mingw64"`
+    | :bash:`setx MSYS2_PREFIX "D:/msys64/ucrt64"`
 
-Using **msys2** terminal change working directory and install `libheif`::
+The ``MINGW64`` environment is not supported anymore, **msys2** has removed ``libde265`` from it.
+
+Using **MSYS2 UCRT64** terminal (**MSYS2 CLANGARM64** for ARM64 Python) change working directory and install `libheif`::
 
     cd .../pillow_heif/libheif/windows/mingw-w64-libheif
+    pacman -S --needed base-devel $MINGW_PACKAGE_PREFIX-cc
     makepkg-mingw --syncdeps
-    pacman -U mingw-w64-x86_64-libheif-*-any.pkg.tar.zst
+    pacman -U $MINGW_PACKAGE_PREFIX-libheif-*-any.pkg.tar.zst
 
 .. note::
     This is needed, so we dont want to `dav1d`, `rav1e` or `libSvtAv1Enc` to be installed as the dependencies.
@@ -133,6 +137,7 @@ Now inside Pillow-Heif directory install it with pip from source::
 
     python -m pip install .
 
-| After that copy **libheif.dll**, **libaom.dll**, **libde265-0.dll**, **libx265.dll**,
+| After that copy **libheif.dll**, **libde265-0.dll**, **libx265-*.dll**,
     **libgcc_s_seh-1.dll**, **libstdc++-6.dll** and **libwinpthread-1.dll** from
-    *msys64\\mingw64\\bin* to python site-packages root.
+    *msys64\\ucrt64\\bin* to python site-packages root
+    (for ``CLANGARM64`` and ``CLANG64`` **libc++.dll** instead of the last three).
