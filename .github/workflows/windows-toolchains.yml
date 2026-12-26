@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   VCPKG_COMMIT: 41536654189961b6bf8ff603207f7efc2cf98ca3
 
@@ -24,11 +20,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ucrt64, msystem: UCRT64, prefix: ucrt64, package: ucrt-x86_64, update: true }
-          - { name: clang64, msystem: CLANG64, prefix: clang64, package: clang-x86_64, update: true }
-          - { name: mingw64-snapshot, msystem: MINGW64, prefix: mingw64, package: x86_64, update: false }
-          - { name: ucrt64-snapshot, msystem: UCRT64, prefix: ucrt64, package: ucrt-x86_64, update: false }
-          - { name: clang64-snapshot, msystem: CLANG64, prefix: clang64, package: clang-x86_64, update: false }
+          - { name: ucrt64, msystem: UCRT64, prefix: ucrt64, packages: patch mingw-w64-ucrt-x86_64-binutils, update: true }
+          - { name: clang64, msystem: CLANG64, prefix: clang64, packages: patch mingw-w64-clang-x86_64-llvm-tools, update: true }
+          - { name: mingw64-snapshot, msystem: MINGW64, prefix: mingw64, packages: patch mingw-w64-x86_64-binutils, update: false }
+          - { name: ucrt64-snapshot, msystem: UCRT64, prefix: ucrt64, packages: patch mingw-w64-ucrt-x86_64-binutils, update: false }
+          - { name: clang64-snapshot, msystem: CLANG64, prefix: clang64, packages: patch mingw-w64-clang-x86_64-llvm-tools, update: false }
           - { name: msvc-vcpkg }
     env:
       MSYS2_PREFIX: ${{ matrix.msystem && format('C:/temp/msys64/{0}', matrix.prefix) || 'C:/vcpkg/installed/x64-windows-release' }}
@@ -47,7 +43,7 @@ jobs:
           location: C:/temp
           msystem: ${{ matrix.msystem }}
           update: ${{ matrix.update }}
-          install: patch mingw-w64-${{ matrix.package }}-binutils
+          install: ${{ matrix.packages }}
 
       - name: Build libheif with MSYS2
         if: matrix.msystem
