@@ -131,6 +131,7 @@ jobs:
           PYTHONUTF8: 1
         run: |
           set -o pipefail
+          venvs/pypi-1.9.0/Scripts/python -c "import numpy._core._multiarray_umath as m; f = m.__cpu_features__; print('AVX2:', f['AVX2'], 'AVX512:', f['AVX512F'], f['AVX512_ICL'])" | tee -a "$GITHUB_STEP_SUMMARY"
           python .github/toolchains/compare.py ${{ matrix.mode }} venvs wheels results.json | tee report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
 
