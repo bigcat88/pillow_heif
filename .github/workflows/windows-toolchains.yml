@@ -1,0 +1,147 @@
+name: Windows toolchains
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/windows-toolchains.yml"
+      - ".github/toolchains/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_COMMIT: 41536654189961b6bf8ff603207f7efc2cf98ca3
+
+jobs:
+  build:
+    name: Build • ${{ matrix.name }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ucrt64, msystem: UCRT64, prefix: ucrt64, package: ucrt-x86_64, update: true }
+          - { name: clang64, msystem: CLANG64, prefix: clang64, package: clang-x86_64, update: true }
+          - { name: mingw64-snapshot, msystem: MINGW64, prefix: mingw64, package: x86_64, update: false }
+          - { name: ucrt64-snapshot, msystem: UCRT64, prefix: ucrt64, package: ucrt-x86_64, update: false }
+          - { name: clang64-snapshot, msystem: CLANG64, prefix: clang64, package: clang-x86_64, update: false }
+          - { name: msvc-vcpkg }
+    env:
+      MSYS2_PREFIX: ${{ matrix.msystem && format('C:/temp/msys64/{0}', matrix.prefix) || 'C:/vcpkg/installed/x64-windows-release' }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        if: matrix.msystem
+        with:
+          location: C:/temp
+          msystem: ${{ matrix.msystem }}
+          update: ${{ matrix.update }}
+          install: patch mingw-w64-${{ matrix.package }}-binutils
+
+      - name: Build libheif with MSYS2
+        if: matrix.msystem
+        shell: msys2 {0}
+        run: |
+          cd libheif/windows/mingw-w64-libheif
+          sed -i '/-gdk-pixbuf2"/d; s/-DWITH_EXAMPLES=OFF/-DWITH_EXAMPLES=OFF -DWITH_GDK_PIXBUF=OFF/' PKGBUILD
+          makepkg-mingw --syncdeps --noconfirm -f
+          pacman -U mingw-w64-*-libheif-*-any.pkg.tar.zst --noconfirm
+          pacman -Q | grep -E -- '-(libheif|libde265|x265|gcc|clang|gcc-libs|cc-libs|libc\+\+|libwinpthread|crt-git) '
+
+      - name: Build libheif with vcpkg
+        if: ${{ !matrix.msystem }}
+        shell: bash
+        run: |
+          cd C:/vcpkg
+          git fetch --depth 1 origin "$VCPKG_COMMIT"
+          git checkout --force FETCH_HEAD
+          ./bootstrap-vcpkg.bat -disableMetrics
+          ./vcpkg install "x265[core,multilib]" "libheif[core,hevc,libde265]" --triplet x64-windows-release
+          cp "$MSYS2_PREFIX/lib/heif.lib" "$MSYS2_PREFIX/lib/libheif.lib"
+          ./vcpkg list
+          ls -l "$MSYS2_PREFIX/bin"
+
+      - name: Run cibuildwheel
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        env:
+          CIBW_ARCHS: AMD64
+          CIBW_BUILD: cp311-* cp313-* cp314t-* cp315-* pp311-*
+          CIBW_ENVIRONMENT_WINDOWS: PH_RELEASE_TESTS=1
+          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "delvewheel repair -vv -w {dest_dir} {wheel} --add-path ${{ env.MSYS2_PREFIX }}/bin"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: toolchain-${{ matrix.name }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  compare:
+    name: ${{ matrix.mode }} • ${{ matrix.runner }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: timings, runner: 1 }
+          - { mode: timings, runner: 2 }
+          - { mode: timings, runner: 3 }
+          - { mode: checks, runner: 1 }
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: wheels
+          pattern: toolchain-*
+
+      - name: Install every wheel into its own environment
+        shell: bash
+        run: |
+          python -m pip install pefile
+          for dir in wheels/toolchain-*; do mv "$dir" "wheels/${dir#wheels/toolchain-}"; done
+          python -m pip download --no-deps --only-binary=:all: -d wheels/pypi-1.9.0 pillow_heif==1.9.0
+          for dir in wheels/*; do
+            name=$(basename "$dir")
+            (
+              python -m venv "venvs/$name"
+              "venvs/$name/Scripts/python" -m pip install -q --only-binary=:all: numpy scipy opencv-python-headless av "$dir"/*cp313-cp313-*.whl
+            ) &
+          done
+          wait
+          python -c "import winreg; k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0'); print(winreg.QueryValueEx(k, 'ProcessorNameString')[0])"
+
+      - name: Compare
+        shell: bash
+        env:
+          PYTHONUTF8: 1
+        run: |
+          set -o pipefail
+          python .github/toolchains/compare.py ${{ matrix.mode }} venvs wheels results.json | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.mode }}-${{ matrix.runner }}
+          path: |
+            results.json
+            report.md
