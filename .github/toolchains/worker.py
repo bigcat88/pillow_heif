@@ -172,6 +172,26 @@ def corpus(images):
     return {"files": digests}
 
 
+def sweep(work):
+    import numpy as np
+
+    import pillow_heif
+
+    result = {}
+    for bits, mode, source in ((8, "RGB", "small_8.npy"), (10, "RGB;16", "small_16.npy")):
+        pixels = np.ascontiguousarray(np.load(work / source)[400:1040, 600:1240])
+        scale = 1 if bits == 8 else 256
+        values = []
+        for quality in range(50, 101):
+            out = io.BytesIO()
+            pillow_heif.from_bytes(mode, (640, 640), pixels.tobytes()).save(out, quality=quality, chroma=444)
+            decoded = np.asarray(pillow_heif.open_heif(out, convert_hdr_to_8bit=False)[0])
+            error = np.abs(decoded.astype(np.float64) - pixels) / scale
+            values.append([quality, round(10 * np.log10(255**2 / (error**2).mean()), 2), round(error.max(), 1)])
+        result[f"{bits}bit"] = values
+    return result
+
+
 def stress(work, seconds):
     import numpy as np
 
@@ -283,6 +303,8 @@ def main():
         result = parallel_decode(work, int(args[0]))
     elif task == "corpus":
         result = corpus(Path(args[0]))
+    elif task == "sweep":
+        result = sweep(work)
     elif task == "stress":
         result = stress(work, float(args[0]))
     elif task == "coexist":

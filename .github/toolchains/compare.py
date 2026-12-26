@@ -99,6 +99,7 @@ def check(pythons, variants, work, wheels):
             entry["wheel_kb"] = wheel.stat().st_size // 1024
             entry["dlls"] = wheel_dlls(wheel)
         entry["corpus"] = worker(python, "corpus", work, IMAGES)
+        entry["sweep"] = worker(python, "sweep", work)
         entry["stress"] = worker(python, "stress", work, 40)
         entry["coexist"] = {first: worker(python, "coexist", work, first) for first in ("ours", "others")}
 
@@ -147,6 +148,13 @@ def checks_report(variants):
         ("stress iterations", [v["stress"].get("iterations", "CRASH") for v in entries]),
         ("stress errors", [v["stress"].get("error_count", "-") for v in entries]),
     ]
+    for bits in ("8bit", "10bit"):
+        base = variants[REFERENCE]["sweep"][bits]
+        cells = []
+        for v in entries:
+            drops = [(b[1] - a[1], a[0]) for a, b in zip(v["sweep"].get(bits, []), base, strict=False)]
+            cells.append("FAILED" if not drops else "{:.2f} dB at quality {}".format(*max(drops)))
+        rows.append((f"largest PSNR loss, quality 50-100, {bits}", cells))
     for key in ("handles", "private_mb"):
         before = [v["stress"].get("before", {}).get(key, "-") for v in entries]
         after = [v["stress"].get("process", {}).get(key, "-") for v in entries]
