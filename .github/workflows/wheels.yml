@@ -183,9 +183,6 @@ jobs:
       - name: Install libheif
         run: sudo BUILD_DIR="${{ runner.temp }}/ph-deps" MACOSX_DEPLOYMENT_TARGET="${{ matrix.macosx_target }}" python3 libheif/build_libs.py
 
-      - name: Install dependencies for Pillow
-        run: brew install libjpeg little-cms2
-
       - name: Run cibuildwheel
         uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
         env:
