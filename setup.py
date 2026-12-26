@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 from re import finditer
 from shutil import copy, copytree
@@ -139,7 +140,7 @@ class PillowHeifBuildExt(build_ext):
             # Currently only MSYS2 is supported for Windows systems. Do a PR if you need support for anything else.
             include_path_prefix = os.getenv("MSYS2_PREFIX")
             if include_path_prefix is None:
-                include_path_prefix = "C:\\msys64\\mingw64"
+                include_path_prefix = self._get_msys2_prefix()
                 warn(
                     f"MSYS2_PREFIX environment variable is not set. Assuming MSYS2_PREFIX={include_path_prefix}",
                     stacklevel=1,
@@ -254,6 +255,16 @@ class PillowHeifBuildExt(build_ext):
             subdir = os.path.realpath(subdir)
             if os.path.isdir(subdir) and subdir not in paths:
                 paths.append(subdir)
+
+    @staticmethod
+    def _get_msys2_prefix() -> str:
+        # `mingw64` is last: MSYS2 no longer ships `libde265` for it, but an existing build there still works.
+        environments = ["clangarm64"] if sysconfig.get_platform() == "win-arm64" else ["ucrt64", "clang64", "mingw64"]
+        prefixes = [os.path.join("C:\\msys64", environment) for environment in environments]
+        for prefix in prefixes:
+            if os.path.isfile(os.path.join(prefix, "lib", "libheif.dll.a")):
+                return prefix
+        return prefixes[0]
 
     @staticmethod
     def _get_macos_sdk_path():

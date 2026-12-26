@@ -20,8 +20,14 @@ License: GPLv2
 Files: libx265.[dylib|so|dll]
   For details, see https://github.com/Multicorewareinc/x265/tree/4.3/COPYING
   Source code: https://github.com/Multicorewareinc/x265/tree/4.3
+  Source code (Windows wheels): https://github.com/Multicorewareinc/x265/tree/4.4
 
-Name: MinGW-w64 runtime (Windows wheels only)
+Name: MinGW-w64 runtime (Windows x86_64 wheels only)
 License: GPL-3.0-with-GCC-exception (libgcc, libstdc++), MIT and BSD (libwinpthread)
 Files: libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll
   For details, see https://sourceforge.net/p/mingw-w64/mingw-w64/ci/master/tree/COPYING
+
+Name: LLVM libc++ (Windows ARM64 wheels only)
+License: Apache-2.0 WITH LLVM-exception
+Files: libc++.dll
+  For details, see https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT
