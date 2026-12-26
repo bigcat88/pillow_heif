@@ -15,6 +15,8 @@ IMAGES = HERE.parents[1] / "tests" / "images"
 DECODES = {
     "8bit, one tile": ("one_tile_8bit.heic", 1),
     "10bit camera, 1 thread": ("cat.hif", 1),
+    "10bit 420, one tile": ("one_tile_10bit_420.heic", 1),
+    "10bit 422, one tile": ("one_tile_10bit_422.heic", 1),
     "iPhone tiles, 1 thread": ("pug.heic", 1),
     "iPhone tiles, 4 threads": ("pug.heic", 4),
 }

@@ -95,6 +95,10 @@ def generate(work, images):
     assert photo.mode == "RGB;16"
     pixels = np.asarray(photo)
     np.save(work / "small_16.npy", np.ascontiguousarray(pixels[600:2112, 1000:3016]))
+    for chroma in (420, 422):
+        pillow_heif.from_bytes("RGB;16", photo.size, np.ascontiguousarray(pixels).tobytes()).save(
+            work / f"one_tile_10bit_{chroma}.heic", quality=60, chroma=chroma
+        )
     for name in ("pug.heic", "cat.hif"):
         (work / name).write_bytes((images / "heif_other" / name).read_bytes())
 
