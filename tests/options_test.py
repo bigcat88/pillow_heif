@@ -1,9 +1,7 @@
 import os
-from concurrent.futures import ThreadPoolExecutor
-from hashlib import pbkdf2_hmac
 from io import SEEK_END, BytesIO
-from itertools import count
-from time import perf_counter, process_time
+from statistics import median
+from time import perf_counter
 from unittest import mock
 
 import pytest
@@ -116,39 +114,20 @@ def test_quality_option(save_format):
 @pytest.mark.skipif(os.cpu_count() < 2, reason="Requires at least a processor with two cores.")
 @pytest.mark.skipif(os.getenv("TEST_DECODE_THREADS", "1") == "0", reason="TEST_DECODE_THREADS set to `0`")
 def test_decode_threads():
-    def cores_used(func, *args):
-        elapsed_time, cpu_time = perf_counter(), process_time()
-        func(*args)
-        return (process_time() - cpu_time) / (perf_counter() - elapsed_time)
-
-    def decode(threads):
+    def decode_time(threads):
         options.DECODE_THREADS = threads
+        start_time = perf_counter()
         # not all images can be decoded using more than one thread
         read_heif("images/heif_other/arrow.heic", convert_hdr_to_8bit=False)
+        return perf_counter() - start_time
 
-    def two_threads_without_heif():
-        with ThreadPoolExecutor(2) as pool:
-            list(pool.map(lambda salt: pbkdf2_hmac("sha512", b"", salt, 300_000), (b"1", b"2")))
-
-    # One thread can not use more than one core, no matter how busy the machine is, so it is safe to try again.
-    # The limit is higher than 1, as the CPU time is not precise on Windows.
-    limit = 1.25
-    one_thread = two_threads = times_two_cores_free = 0
-    stop_time = perf_counter() + 30
+    # As we do not know real performance of hardware, measure relative
     try:
-        for attempt in count(1):
-            one_thread = max(one_thread, cores_used(decode, 1))
-            two_threads = max(two_threads, cores_used(decode, 2))
-            if two_threads > limit:
-                if attempt >= 5:
-                    break
-            else:
-                times_two_cores_free += cores_used(two_threads_without_heif) > 1.85
-                if attempt >= 10 and times_two_cores_free >= 3:
-                    break
-            if perf_counter() > stop_time:
-                pytest.skip("Not enough free processor cores.")
-        assert one_thread < limit < two_threads
+        # other processes can slow down any single run
+        times = [(decode_time(1), decode_time(2)) for _ in range(5)]
+        time_one_thread, time_multiply_threads = (median(i) for i in zip(*times, strict=True))
+        # decoding in multiply threads should be faster at least by 10%
+        assert time_one_thread > time_multiply_threads * 1.1
     finally:
         options.DECODE_THREADS = 4
 
