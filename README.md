@@ -142,7 +142,7 @@ if im.info["depth_images"]:
 
 ### Wheels
 
-| **_Wheels table_** | macOS<br/>Intel | macOS<br/>Silicon | Windows* | musllinux* | manylinux* |
+| **_Wheels table_** | macOS<br/>Intel | macOS<br/>Silicon | Windows* | musllinux&ast;&ast; | manylinux&ast;&ast; |
 |--------------------|:---------------:|:-----------------:|:------------:|:----------:|:----------:|
 | CPython 3.11       |        ✅        |         ✅         |      ✅       |     ✅      |     ✅      |
 | CPython 3.12       |        ✅        |         ✅         |      ✅       |     ✅      |     ✅      |
@@ -154,4 +154,5 @@ if im.info["depth_images"]:
 | PyPy 3.11 v8.0     |        ✅        |         ✅         |      ✅       |    N/A     |     ✅      |
 | PyPy 3.12 v8.0     |        ✅        |         ✅         |      ✅       |    N/A     |     ✅      |
 
-&ast; **x86_64**, **aarch64** wheels.
+&ast; **x86_64**, **aarch64** wheels.<br/>
+&ast;&ast; **x86_64**, **aarch64**, **riscv64** wheels.

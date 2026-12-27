@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  EXPECTED_DISTS: 67
+  EXPECTED_DISTS: 81
 
 jobs:
   check-version:
@@ -65,12 +65,12 @@ jobs:
   build-linux:
     name: ${{ matrix.libc }} • ${{ matrix.arch }}
     needs: check-version
-    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || (matrix.arch == 'riscv64' && 'ubuntu-24.04-riscv' || 'ubuntu-24.04') }}
     strategy:
       fail-fast: false
       matrix:
         libc: [ manylinux, musllinux ]
-        arch: [ x86_64, aarch64 ]
+        arch: [ x86_64, aarch64, riscv64 ]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,13 +109,16 @@ jobs:
           CIBW_BEFORE_ALL_LINUX: |
             set -e
             ${{ env.INSTALL_OS_PACKAGES }}
-            python3 -m pip install cmake==3.31.6
+            python3 -m pip install cmake==4.5.1
             python3 {package}/libheif/build_libs.py
             chmod -R a+rX "$BUILD_DIR" || true
           CIBW_ENVIRONMENT_LINUX: >-
             PH_RELEASE_TESTS=1
             BUILD_DIR=/host${{ github.workspace }}/.ph-deps
             ${{ github.event_name != 'push' && format('COVERAGE_OUT=/host{0}/coverage-data', github.workspace) || '' }}
+          # Pillow and NumPy do not yet publish riscv64 wheels on PyPI; use the RISE index for wheel tests
+          CIBW_TEST_ENVIRONMENT: >-
+            ${{ matrix.arch == 'riscv64' && 'PIP_EXTRA_INDEX_URL=https://pypi.riseproject.dev/simple PIP_PREFER_BINARY=true' || '' }}
 
       - name: Save dependencies cache
         if: github.event_name != 'push' && steps.deps-cache.outputs.cache-hit != 'true'
