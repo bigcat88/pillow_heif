@@ -189,7 +189,6 @@ jobs:
           CIBW_ARCHS: ${{ matrix.arch }}
           CIBW_ENVIRONMENT_MACOS: >-
             PH_RELEASE_TESTS=1
-            ${{ matrix.arch == 'x86_64' && 'TEST_DECODE_THREADS=0' || '' }}
             ${{ github.event_name != 'push' && format('COVERAGE_OUT={0}/coverage-data', github.workspace) || '' }}
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx_target }}
 
