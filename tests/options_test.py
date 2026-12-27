@@ -1,7 +1,6 @@
 import os
-import sys
 from io import SEEK_END, BytesIO
-from platform import machine
+from statistics import median
 from time import perf_counter
 from unittest import mock
 
@@ -114,21 +113,21 @@ def test_quality_option(save_format):
 
 @pytest.mark.skipif(os.cpu_count() < 2, reason="Requires at least a processor with two cores.")
 @pytest.mark.skipif(os.getenv("TEST_DECODE_THREADS", "1") == "0", reason="TEST_DECODE_THREADS set to `0`")
-@pytest.mark.skipif(machine() in ("arm64", "aarch64") and sys.platform.lower() == "linux", reason="skip emulator")
 def test_decode_threads():
-    test_image = "images/heif_other/arrow.heic"  # not all images can be decoded using more than one thread
+    def decode_time(threads):
+        options.DECODE_THREADS = threads
+        start_time = perf_counter()
+        # not all images can be decoded using more than one thread
+        read_heif("images/heif_other/arrow.heic", convert_hdr_to_8bit=False)
+        return perf_counter() - start_time
+
     # As we do not know real performance of hardware, measure relative
     try:
-        options.DECODE_THREADS = 1
-        start_time_one_thread = perf_counter()
-        read_heif(test_image, convert_hdr_to_8bit=False)
-        total_time_one_thread = perf_counter() - start_time_one_thread
-        options.DECODE_THREADS = 2
-        start_time_multiply_threads = perf_counter()
-        read_heif(test_image, convert_hdr_to_8bit=False)
-        total_time_multiply_threads = perf_counter() - start_time_multiply_threads
+        # other processes can slow down any single run
+        times = [(decode_time(1), decode_time(2)) for _ in range(5)]
+        time_one_thread, time_multiply_threads = (median(i) for i in zip(*times, strict=True))
         # decoding in multiply threads should be faster at least by 10%
-        assert total_time_one_thread > total_time_multiply_threads * 1.1
+        assert time_one_thread > time_multiply_threads * 1.1
     finally:
         options.DECODE_THREADS = 4
 
