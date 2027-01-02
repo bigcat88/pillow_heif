@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 - Windows `x86_64` wheels are built in the `UCRT64` environment of `MSYS2` instead of the deprecated `MINGW64`. #534
 - `libx265` was updated from the `4.3` to `4.4` version. Files saved with the `slower`, `veryslow` and `placebo` presets are larger with it, especially screenshots. #534 #538
 - Building from source on Windows: `setup.py` looks for `libheif` in `C:\msys64\ucrt64` first when `MSYS2_PREFIX` is not set. #534
+- `PyPy 3.12` wheels are built for `PyPy 8.1`, `PyPy 8.0` installs build from the sdist. #528
+- Dropped `PyPy 3.11` wheels, `Pillow` does not ship them since `13.1.0`. #539
 
 ## [1.9.0 - 2026-11-25]
 
